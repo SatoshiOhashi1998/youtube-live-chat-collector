@@ -85,7 +85,7 @@ pip install -r requirements.txt
 YOUTUBE_DB_PATH=path/to/youtube.db
 ```
 
-チャンネル一覧は `channels` テーブルの `channel_id` と `channel_title` を使用する。動画情報は `videos`、同期状態は `channel_sync_state` を使用する。
+チャンネル一覧は `channels` テーブルの `channel_id`、`channel_title`、`tags` を使用する。動画情報は `videos`、同期状態は `channel_sync_state` を使用する。`current` はタグ配列に `ぶいすぽ` が含まれるチャンネルだけを対象にする。`historical` は `--channel-id` で指定した1チャンネルだけを対象にする。
 
 DBファイルが存在しない場合は、誤って空のDBを新規作成して処理を続けないようエラーにする。チャンネルの登録・編集はPersonalHub側で行う。
 
@@ -164,10 +164,17 @@ YouTube動画情報・チャンネル情報のDBについては、`YOUTUBE_DB_PA
 ## 実行
 
 ```bash
-python main.py
+# タグ「ぶいすぽ」が付いたチャンネルの最新分を収集
+python main.py current
+
+# 指定チャンネルの過去分を収集
+python main.py historical --channel-id UCxxxxxxxxxxxxxxxxxxxxxx
+
+# 取得期間も指定可能
+python main.py historical --channel-id UCxxxxxxxxxxxxxxxxxxxxxx --start-date 2026-01-01 --end-date 2026-12-09
 ```
 
-実行するとチャンネル名を部分一致で検索し、対象チャンネルと取得期間を指定して処理する。
+`current` はタグ「ぶいすぽ」が付いた全チャンネルを処理する。`historical` は `--channel-id` で指定したチャンネルのみを処理し、チャンネルIDの省略はできない。
 
 複数のチャンネルが一致した場合は、対象チャンネルを番号で選択する。
 
