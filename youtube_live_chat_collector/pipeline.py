@@ -177,11 +177,18 @@ def process_channels(
 
 def _get_target_channels(
     channel_id: str | None = None,
+    *,
+    tag: str | None = None,
 ) -> list[tuple[str, str]]:
-    """YouTube共通DBの登録状態とチャンネルID指定に応じて対象チャンネルを返す。"""
-    channels = get_channels()
+    """チャンネルIDまたはタグで対象チャンネルを絞り込む。"""
+    if channel_id is not None and tag is not None:
+        raise ValueError("channel_id と tag は同時に指定できません。")
+    if channel_id is None and tag is None:
+        raise ValueError("channel_id または tag を指定してください。")
 
-    if channel_id is None:
+    channels = get_channels(tag=tag)
+
+    if tag is not None:
         return [
             (channel.channel_id, channel.channel_name)
             for channel in channels
@@ -204,7 +211,9 @@ def process_historical_channels(
     channel_id: str | None = None,
 ) -> dict[str, int]:
     """指定したチャンネルの過去動画情報を更新する。"""
-    channels = _get_target_channels(channel_id)
+    if channel_id is None or not channel_id.strip():
+        raise ValueError("historical では --channel-id の指定が必要です。")
+    channels = _get_target_channels(channel_id.strip())
     stats = {"total": len(channels), "completed": 0, "failed": 0}
 
     for target_channel_id, channel_name in channels:
@@ -238,7 +247,9 @@ def process_current_channels(
     チャンネルごとに、メタデータ同期 -> 同じ範囲の動画読み出し ->
     チャット取得 -> コメント抽出 -> DB保存、の順で実行する。
     """
-    channels = _get_target_channels(channel_id)
+    if channel_id is not None:
+        raise ValueError("current はタグ「ぶいすぽ」のチャンネルを対象とします。")
+    channels = _get_target_channels(tag="ぶいすぽ")
     stats = {
         "total": len(channels),
         "completed": 0,
