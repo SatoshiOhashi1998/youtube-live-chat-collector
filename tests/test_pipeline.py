@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from youtube_live_chat_collector.channel import Channel
 from youtube_live_chat_collector.comments_db import CommentsDB
 from youtube_live_chat_collector.live_chat import DownloadResult
@@ -327,20 +329,12 @@ def test_get_target_channels_rejects_unknown_channel_id(monkeypatch):
         lambda: [Channel("チャンネルA", "UC001")],
     )
 
-    try:
+    with pytest.raises(ValueError, match="YouTube DBに登録されていません"):
         pipeline._get_target_channels("UNKNOWN")
-    except ValueError as exc:
-        assert "YouTube DBに登録されていません" in str(exc)
-    else:
-        raise AssertionError("ValueError was not raised")
 
 
 def test_get_target_channels_rejects_blank_channel_id(monkeypatch):
     monkeypatch.setattr(pipeline, "get_channels", lambda: [])
 
-    try:
+    with pytest.raises(ValueError, match="空文字列"):
         pipeline._get_target_channels("   ")
-    except ValueError as exc:
-        assert "空文字列" in str(exc)
-    else:
-        raise AssertionError("ValueError was not raised")
