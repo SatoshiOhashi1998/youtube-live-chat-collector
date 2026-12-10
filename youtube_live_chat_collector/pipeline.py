@@ -6,7 +6,6 @@ from .channel import Channel
 from .comment_processor import extract_comments
 from .comments_db import CommentsDB
 from .config import (
-    CHANNEL_DATAS,
     COMMENT_KEYWORDS,
     COOKIES_FILE,
     JSON_DIRECTORY,
@@ -179,8 +178,8 @@ def process_channels(
 def _get_target_channels(
     channel_id: str | None = None,
 ) -> list[tuple[str, str]]:
-    """CSV登録状態とチャンネルID指定に応じて対象チャンネルを返す。"""
-    channels = get_channels(CHANNEL_DATAS)
+    """YouTube共通DBの登録状態とチャンネルID指定に応じて対象チャンネルを返す。"""
+    channels = get_channels()
 
     if channel_id is None:
         return [
@@ -196,8 +195,7 @@ def _get_target_channels(
         if channel.channel_id == normalized_id:
             return [(channel.channel_id, channel.channel_name)]
 
-    # CSV未登録チャンネルもIDで指定できるようにする。
-    return [(normalized_id, normalized_id)]
+    raise ValueError(f"チャンネルがYouTube DBに登録されていません: {normalized_id}")
 
 
 def process_historical_channels(
