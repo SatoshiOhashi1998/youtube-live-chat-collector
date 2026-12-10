@@ -75,23 +75,19 @@ pip install -r requirements.txt
 
 ## 環境変数
 
-### チャンネル
+### YouTube DB・チャンネル
 
-`CHANNEL_DATAS` でチャンネル情報を記録したCSVファイルを指定する。
+チャンネル情報と動画情報は、`myutils.youtube_api.youtube_db.YouTubeDB` が管理するSQLite DBから取得する。
 
-デフォルト:
+`YOUTUBE_DB_PATH` でDBファイルを指定する。PersonalHubおよびmyutilsと同じDBファイルを指定すること。
 
-```text
-data/channels.csv
+```env
+YOUTUBE_DB_PATH=path/to/youtube.db
 ```
 
-CSVは以下の形式にする。
+チャンネル一覧は `channels` テーブルの `channel_id` と `channel_title` を使用する。動画情報は `videos`、同期状態は `channel_sync_state` を使用する。
 
-```csv
-channel_name,channel_id
-チャンネルA,UCxxxxxxxxxxxxxxxxxxxxxx
-チャンネルB,UCyyyyyyyyyyyyyyyyyyyyyy
-```
+DBファイルが存在しない場合は、誤って空のDBを新規作成して処理を続けないようエラーにする。チャンネルの登録・編集はPersonalHub側で行う。
 
 ### コメント
 
@@ -163,7 +159,7 @@ cookies.txt
 data/comments.db
 ```
 
-YouTube動画情報のDBについては、`myutils.youtube_api` 側で管理する。
+YouTube動画情報・チャンネル情報のDBについては、`YOUTUBE_DB_PATH` で指定したDBを `myutils.youtube_api` 経由で共有する。
 
 ## 実行
 
@@ -210,7 +206,7 @@ excluded=0
 
 主に以下のデータを使用する。
 
-* YouTube動画情報: `youtube.db`
+* YouTubeチャンネル・動画情報: `YOUTUBE_DB_PATH` で指定したDB
 * Live Chat処理状態・抽出コメント: `comments.db`
 * Live Chat取得用JSON: `data/live_chat/`
 * 抽出コメントCSV: `data/comments.csv`
