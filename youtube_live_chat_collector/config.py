@@ -1,28 +1,16 @@
-import csv
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+from myutils.youtube_api.youtube_db import YouTubeDB
+
 from .channel import Channel
 
 load_dotenv()
 
-def resolve_path(value: str) -> Path:
-    path = Path(value)
-    if not path.is_absolute():
-        path = PROJECT_ROOT / path
-    return path.resolve()
-
-
 YOUTUBE_DB_PATH = os.getenv("YOUTUBE_DB_PATH", "youtube.db")
 COMMENTS_DB_PATH = os.getenv("COMMENTS_DB_PATH", "data/comments.db")
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-CHANNEL_DATAS = resolve_path(
-    os.getenv("CHANNEL_DATAS", "data/channel_data.csv")
-)
 
 JSON_DIRECTORY = Path(os.getenv("JSON_DIRECTORY", "data/live_chat"))
 FILTERED_DATA = os.getenv("FILTERED_DATA", "data/comments.csv")
@@ -52,25 +40,27 @@ def validate() -> None:
         )
 
 
-def get_channels(csv_path: str | Path = CHANNEL_DATAS) -> list[Channel]:
-    with open(csv_path, "r", encoding="utf-8-sig", newline="") as file:
-        return [
-            Channel(
-                channel_name=row["channel_name"],
-                channel_id=row["channel_id"],
-            )
-            for row in csv.DictReader(file)
-        ]
+def get_channels(db_path: str | Path | None = None) -> list[Channel]:
+    """YOUTUBE_DB_PATH の channels テーブルからチャンネル一覧を取得する。"""
+    db = YouTubeDB(db_path=str(db_path or YOUTUBE_DB_PATH))
+    return [
+        Channel(
+            channel_name=channel["channel_title"],
+            channel_id=channel["channel_id"],
+        )
+        for channel in db.list_all_channels()
+    ]
 
 
 def find_channels_by_name(
     partial_name: str,
-    csv_path: str | Path = CHANNEL_DATAS,
+    db_path: str | Path | None = None,
 ) -> list[Channel]:
-    channels = get_channels(csv_path)
+    """DBに登録されたチャンネルを名前の部分一致で検索する。"""
+    channels = get_channels(db_path)
 
     return [
         channel
         for channel in channels
-        if partial_name.lower() in channel.channel_name.lower()
+        if partial_name.casefold() in channel.channel_name.casefold()
     ]
