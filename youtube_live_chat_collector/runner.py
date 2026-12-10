@@ -4,13 +4,8 @@ from .config import validate
 from .pipeline import process_current_channels
 
 
-def run_current(
-) -> dict[str, int]:
+def run_current() -> dict[str, int]:
     """最新動画の同期と、その新規同期範囲のライブチャット取得を実行する。
-
-    Args:
-        channel_id: 指定した場合はそのチャンネルのみ処理する。
-            常にYouTube DBでタグ「ぶいすぽ」が付いたチャンネルを処理する。
 
     Returns:
         チャンネル単位の同期状況と動画単位のチャット処理統計。
