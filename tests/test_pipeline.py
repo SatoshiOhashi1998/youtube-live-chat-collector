@@ -301,7 +301,7 @@ def test_get_target_channels_uses_database_channels(monkeypatch):
     monkeypatch.setattr(
         pipeline,
         "get_channels",
-        lambda: calls.append(True) or channels,
+        lambda **kwargs: calls.append(kwargs) or channels,
     )
 
     with pytest.raises(ValueError, match="channel_id または tag"):
@@ -314,7 +314,7 @@ def test_get_target_channels_filters_by_channel_id(monkeypatch):
         Channel("チャンネルA", "UC001"),
         Channel("チャンネルB", "UC002"),
     ]
-    monkeypatch.setattr(pipeline, "get_channels", lambda: channels)
+    monkeypatch.setattr(pipeline, "get_channels", lambda **kwargs: channels)
 
     assert pipeline._get_target_channels("UC002") == [
         ("UC002", "チャンネルB")
@@ -333,7 +333,7 @@ def test_get_target_channels_rejects_unknown_channel_id(monkeypatch):
 
 
 def test_get_target_channels_rejects_blank_channel_id(monkeypatch):
-    monkeypatch.setattr(pipeline, "get_channels", lambda: [])
+    monkeypatch.setattr(pipeline, "get_channels", lambda **kwargs: [])
 
     with pytest.raises(ValueError, match="空文字列"):
         pipeline._get_target_channels("   ")
@@ -345,11 +345,11 @@ def test_get_target_channels_filters_current_by_tag(monkeypatch):
 
     def fake_get_channels(*, tag=None):
         calls.append(tag)
-        return channels if tag == "ぶいすぽ" else []
+        return channels[:1] if tag == "ぶいすぽ" else []
 
     monkeypatch.setattr(pipeline, "get_channels", fake_get_channels)
 
-    assert pipeline._get_target_channels(tag="ぶいすぽ") == [("UC001", "ぶいすぽA"), ("UC002", "その他")]
+    assert pipeline._get_target_channels(tag="ぶいすぽ") == [("UC001", "ぶいすぽA")]
     assert calls == ["ぶいすぽ"]
 
 
