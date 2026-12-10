@@ -1,3 +1,5 @@
+import pytest
+
 from myutils.youtube_api.youtube_db import YouTubeDB
 
 import youtube_live_chat_collector.config as config
@@ -104,9 +106,13 @@ def test_validate_succeeds_when_keywords_exist(monkeypatch):
 def test_validate_raises_when_keywords_are_empty(monkeypatch):
     monkeypatch.setattr(config, "COMMENT_KEYWORDS", [])
 
-    try:
+    with pytest.raises(ValueError, match="COMMENT_KEYWORD is required"):
         config.validate()
-    except ValueError as exc:
-        assert "COMMENT_KEYWORD is required" in str(exc)
-    else:
-        raise AssertionError("ValueError was not raised")
+
+
+
+def test_get_channels_raises_when_database_is_missing(tmp_path):
+    missing_db = tmp_path / "missing.db"
+
+    with pytest.raises(FileNotFoundError, match="YOUTUBE_DB_PATH"):
+        config.get_channels(missing_db)
