@@ -38,7 +38,7 @@ def run_historical(
     if start_date > end_date:
         raise ValueError("開始日は終了日以前の日付を指定してください。")
 
-    # チャンネルIDが指定されている場合はCSV登録済みか検証する
+    # チャンネルIDが指定されている場合はYouTube DB登録済みか検証する
     channels = get_channels()
 
     if channel_id:
