@@ -288,3 +288,59 @@ def test_process_channels_aggregates_stats(monkeypatch, tmp_path):
     assert [call["channel_id"] for call in calls] == ["UC001", "UC002"]
     assert all(call["db"] is db for call in calls)
     assert all(call["keywords"] == ["かわいい"] for call in calls)
+
+
+def test_get_target_channels_uses_database_channels(monkeypatch):
+    channels = [
+        Channel("チャンネルA", "UC001"),
+        Channel("チャンネルB", "UC002"),
+    ]
+    calls = []
+    monkeypatch.setattr(
+        pipeline,
+        "get_channels",
+        lambda: calls.append(True) or channels,
+    )
+
+    result = pipeline._get_target_channels()
+
+    assert result == [("UC001", "チャンネルA"), ("UC002", "チャンネルB")]
+    assert calls == [True]
+
+
+def test_get_target_channels_filters_by_channel_id(monkeypatch):
+    channels = [
+        Channel("チャンネルA", "UC001"),
+        Channel("チャンネルB", "UC002"),
+    ]
+    monkeypatch.setattr(pipeline, "get_channels", lambda: channels)
+
+    assert pipeline._get_target_channels("UC002") == [
+        ("UC002", "チャンネルB")
+    ]
+
+
+def test_get_target_channels_rejects_unknown_channel_id(monkeypatch):
+    monkeypatch.setattr(
+        pipeline,
+        "get_channels",
+        lambda: [Channel("チャンネルA", "UC001")],
+    )
+
+    try:
+        pipeline._get_target_channels("UNKNOWN")
+    except ValueError as exc:
+        assert "YouTube DBに登録されていません" in str(exc)
+    else:
+        raise AssertionError("ValueError was not raised")
+
+
+def test_get_target_channels_rejects_blank_channel_id(monkeypatch):
+    monkeypatch.setattr(pipeline, "get_channels", lambda: [])
+
+    try:
+        pipeline._get_target_channels("   ")
+    except ValueError as exc:
+        assert "空文字列" in str(exc)
+    else:
+        raise AssertionError("ValueError was not raised")
