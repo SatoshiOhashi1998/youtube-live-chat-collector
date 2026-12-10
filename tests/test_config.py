@@ -116,3 +116,22 @@ def test_get_channels_raises_when_database_is_missing(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="YOUTUBE_DB_PATH"):
         config.get_channels(missing_db)
+
+
+def test_get_channels_filters_by_exact_tag(tmp_path):
+    db_path = tmp_path / "youtube.db"
+    db = create_youtube_db(
+        db_path,
+        [
+            {"channel_id": "UC001", "channel_title": "ぶいすぽA"},
+            {"channel_id": "UC002", "channel_title": "その他"},
+            {"channel_id": "UC003", "channel_title": "ぶいすぽB"},
+        ],
+    )
+    db.set_channel_tags("UC001", ["ぶいすぽ", "ゲーム"])
+    db.set_channel_tags("UC002", ["ゲーム"])
+    db.set_channel_tags("UC003", ["ぶいすぽ"])
+
+    channels = config.get_channels(db_path, tag="ぶいすぽ")
+
+    assert [channel.channel_id for channel in channels] == ["UC001", "UC003"]
