@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from youtube_live_chat_collector.channel import Channel
 from youtube_live_chat_collector.comments_db import CommentsDB
 from youtube_live_chat_collector.live_chat import DownloadResult
@@ -288,3 +290,87 @@ def test_process_channels_aggregates_stats(monkeypatch, tmp_path):
     assert [call["channel_id"] for call in calls] == ["UC001", "UC002"]
     assert all(call["db"] is db for call in calls)
     assert all(call["keywords"] == ["かわいい"] for call in calls)
+
+
+def test_get_target_channels_uses_database_channels(monkeypatch):
+    channels = [
+        Channel("チャンネルA", "UC001"),
+        Channel("チャンネルB", "UC002"),
+    ]
+    calls = []
+    monkeypatch.setattr(
+        pipeline,
+        "get_channels",
+        lambda **kwargs: calls.append(kwargs) or channels,
+    )
+
+    with pytest.raises(ValueError, match="channel_id または tag"):
+        pipeline._get_target_channels()
+    assert calls == []
+
+
+def test_get_target_channels_filters_by_channel_id(monkeypatch):
+    channels = [
+        Channel("チャンネルA", "UC001"),
+        Channel("チャンネルB", "UC002"),
+    ]
+    monkeypatch.setattr(pipeline, "get_channels", lambda **kwargs: channels)
+
+    assert pipeline._get_target_channels("UC002") == [
+        ("UC002", "チャンネルB")
+    ]
+
+
+def test_get_target_channels_rejects_unknown_channel_id(monkeypatch):
+    monkeypatch.setattr(
+        pipeline,
+        "get_channels",
+        lambda **kwargs: [Channel("チャンネルA", "UC001")],
+    )
+
+    with pytest.raises(ValueError, match="YouTube DBに登録されていません"):
+        pipeline._get_target_channels("UNKNOWN")
+
+
+def test_get_target_channels_rejects_blank_channel_id(monkeypatch):
+    monkeypatch.setattr(pipeline, "get_channels", lambda **kwargs: [])
+
+    with pytest.raises(ValueError, match="空文字列"):
+        pipeline._get_target_channels("   ")
+
+
+def test_get_target_channels_filters_current_by_tag(monkeypatch):
+    channels = [Channel("ぶいすぽA", "UC001"), Channel("その他", "UC002")]
+    calls = []
+
+    def fake_get_channels(*, tag=None):
+        calls.append(tag)
+        return channels[:1] if tag == "ぶいすぽ" else []
+
+    monkeypatch.setattr(pipeline, "get_channels", fake_get_channels)
+
+    assert pipeline._get_target_channels(tag="ぶいすぽ") == [("UC001", "ぶいすぽA")]
+    assert calls == ["ぶいすぽ"]
+
+
+def test_process_historical_channels_requires_channel_id():
+    with pytest.raises(ValueError, match="--channel-id"):
+        pipeline.process_historical_channels("2026-01-01", "2026-01-02")
+
+
+def test_process_current_channels_uses_vspo_tag(monkeypatch):
+    monkeypatch.setattr(pipeline, "_get_target_channels", lambda **kwargs: (
+        [("UC001", "ぶいすぽA")] if kwargs == {"tag": "ぶいすぽ"} else []
+    ))
+    monkeypatch.setattr(pipeline, "CommentsDB", lambda: object())
+    monkeypatch.setattr(pipeline, "create_youtube_api", lambda: object())
+    monkeypatch.setattr(
+        pipeline,
+        "sync_current_channel",
+        lambda **kwargs: type("SyncResult", (), {"success": True, "start_date": None, "end_date": None})(),
+    )
+
+    result = pipeline.process_current_channels()
+
+    assert result["total"] == 1
+    assert result["completed"] == 1

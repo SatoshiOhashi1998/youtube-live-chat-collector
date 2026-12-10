@@ -75,23 +75,19 @@ pip install -r requirements.txt
 
 ## 環境変数
 
-### チャンネル
+### YouTube DB・チャンネル
 
-`CHANNEL_DATAS` でチャンネル情報を記録したCSVファイルを指定する。
+チャンネル情報と動画情報は、`myutils.youtube_api.youtube_db.YouTubeDB` が管理するSQLite DBから取得する。
 
-デフォルト:
+`YOUTUBE_DB_PATH` でDBファイルを指定する。PersonalHubおよびmyutilsと同じDBファイルを指定すること。PersonalHubからCollectorを起動する場合、相対パスはCollectorの作業ディレクトリ基準で解決されるため、絶対パスの指定を推奨する。
 
-```text
-data/channels.csv
+```env
+YOUTUBE_DB_PATH=path/to/youtube.db
 ```
 
-CSVは以下の形式にする。
+チャンネル一覧は `channels` テーブルの `channel_id`、`channel_title`、`tags` を使用する。動画情報は `videos`、同期状態は `channel_sync_state` を使用する。`current` はタグ配列に `ぶいすぽ` が含まれるチャンネルだけを対象にする。`historical` は `--channel-id` で指定した1チャンネルだけを対象にする。
 
-```csv
-channel_name,channel_id
-チャンネルA,UCxxxxxxxxxxxxxxxxxxxxxx
-チャンネルB,UCyyyyyyyyyyyyyyyyyyyyyy
-```
+DBファイルが存在しない場合は、誤って空のDBを新規作成して処理を続けないようエラーにする。チャンネルの登録・編集はPersonalHub側で行う。
 
 ### コメント
 
@@ -163,15 +159,22 @@ cookies.txt
 data/comments.db
 ```
 
-YouTube動画情報のDBについては、`myutils.youtube_api` 側で管理する。
+YouTube動画情報・チャンネル情報のDBについては、`YOUTUBE_DB_PATH` で指定したDBを `myutils.youtube_api` 経由で共有する。
 
 ## 実行
 
 ```bash
-python main.py
+# タグ「ぶいすぽ」が付いたチャンネルの最新分を収集
+python main.py current
+
+# 指定チャンネルの過去分を収集
+python main.py historical --channel-id UCxxxxxxxxxxxxxxxxxxxxxx
+
+# 取得期間も指定可能
+python main.py historical --channel-id UCxxxxxxxxxxxxxxxxxxxxxx --start-date 2026-01-01 --end-date 2026-12-09
 ```
 
-実行するとチャンネル名を部分一致で検索し、対象チャンネルと取得期間を指定して処理する。
+`current` はタグ「ぶいすぽ」が付いた全チャンネルを処理する。`historical` は `--channel-id` で指定したチャンネルのみを処理し、チャンネルIDの省略はできない。
 
 複数のチャンネルが一致した場合は、対象チャンネルを番号で選択する。
 
@@ -210,7 +213,7 @@ excluded=0
 
 主に以下のデータを使用する。
 
-* YouTube動画情報: `youtube.db`
+* YouTubeチャンネル・動画情報: `YOUTUBE_DB_PATH` で指定したDB
 * Live Chat処理状態・抽出コメント: `comments.db`
 * Live Chat取得用JSON: `data/live_chat/`
 * 抽出コメントCSV: `data/comments.csv`

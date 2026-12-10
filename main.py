@@ -38,24 +38,19 @@ def run_historical(
     if start_date > end_date:
         raise ValueError("開始日は終了日以前の日付を指定してください。")
 
-    # チャンネルIDが指定されている場合はCSV登録済みか検証する
+    if not channel_id:
+        raise ValueError("historical では --channel-id の指定が必要です。")
+
+    # チャンネルIDがYouTube DBに登録済みか検証する
     channels = get_channels()
-
-    if channel_id:
-        matched_channels = [
-            channel
-            for channel in channels
-            if channel.channel_id == channel_id
-        ]
-
-        if not matched_channels:
-            raise ValueError(
-                f"チャンネルが見つかりません: {channel_id}"
-            )
-
-        target_count = len(matched_channels)
-    else:
-        target_count = len(channels)
+    matched_channels = [
+        channel
+        for channel in channels
+        if channel.channel_id == channel_id
+    ]
+    if not matched_channels:
+        raise ValueError(f"チャンネルが見つかりません: {channel_id}")
+    target_count = len(matched_channels)
 
     print("=== 過去のライブチャット収集 ===")
     print(f"開始日: {start_date}")
@@ -420,10 +415,6 @@ def main():
         "current",
         help="現在のライブチャットを収集する",
     )
-    current_parser.add_argument(
-        "--channel-id",
-        help="対象チャンネルID",
-    )
 
     # --------------------------------------------------------
     # Historical collection
@@ -434,7 +425,8 @@ def main():
     )
     historical_parser.add_argument(
         "--channel-id",
-        help="対象チャンネルID。省略時は全チャンネル",
+        required=True,
+        help="対象チャンネルID（必須）",
     )
     historical_parser.add_argument(
         "--start-date",
@@ -522,10 +514,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "current":
-        if args.channel_id:
-            run_current(args.channel_id)
-        else:
-            run_current()
+        run_current()
 
     elif args.command == "historical":
         run_historical(
