@@ -304,10 +304,9 @@ def test_get_target_channels_uses_database_channels(monkeypatch):
         lambda: calls.append(True) or channels,
     )
 
-    result = pipeline._get_target_channels()
-
-    assert result == [("UC001", "チャンネルA"), ("UC002", "チャンネルB")]
-    assert calls == [True]
+    with pytest.raises(ValueError, match="channel_id または tag"):
+        pipeline._get_target_channels()
+    assert calls == []
 
 
 def test_get_target_channels_filters_by_channel_id(monkeypatch):
@@ -338,3 +337,40 @@ def test_get_target_channels_rejects_blank_channel_id(monkeypatch):
 
     with pytest.raises(ValueError, match="空文字列"):
         pipeline._get_target_channels("   ")
+
+
+def test_get_target_channels_filters_current_by_tag(monkeypatch):
+    channels = [Channel("ぶいすぽA", "UC001"), Channel("その他", "UC002")]
+    calls = []
+
+    def fake_get_channels(*, tag=None):
+        calls.append(tag)
+        return channels if tag == "ぶいすぽ" else []
+
+    monkeypatch.setattr(pipeline, "get_channels", fake_get_channels)
+
+    assert pipeline._get_target_channels(tag="ぶいすぽ") == [("UC001", "ぶいすぽA"), ("UC002", "その他")]
+    assert calls == ["ぶいすぽ"]
+
+
+def test_process_historical_channels_requires_channel_id():
+    with pytest.raises(ValueError, match="--channel-id"):
+        pipeline.process_historical_channels("2026-01-01", "2026-01-02")
+
+
+def test_process_current_channels_uses_vspo_tag(monkeypatch):
+    monkeypatch.setattr(pipeline, "_get_target_channels", lambda **kwargs: (
+        [("UC001", "ぶいすぽA")] if kwargs == {"tag": "ぶいすぽ"} else []
+    ))
+    monkeypatch.setattr(pipeline, "CommentsDB", lambda: object())
+    monkeypatch.setattr(pipeline, "create_youtube_api", lambda: object())
+    monkeypatch.setattr(
+        pipeline,
+        "sync_current_channel",
+        lambda **kwargs: type("SyncResult", (), {"success": True, "start_date": None, "end_date": None})(),
+    )
+
+    result = pipeline.process_current_channels()
+
+    assert result["total"] == 1
+    assert result["completed"] == 1
