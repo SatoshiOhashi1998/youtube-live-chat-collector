@@ -128,9 +128,9 @@ def test_get_channels_filters_by_exact_tag(tmp_path):
             {"channel_id": "UC003", "channel_title": "ぶいすぽB"},
         ],
     )
-    db.set_channel_tags("UC001", ["ぶいすぽ", "ゲーム"])
-    db.set_channel_tags("UC002", ["ゲーム"])
-    db.set_channel_tags("UC003", ["ぶいすぽ"])
+    db.update_channel_tags("UC001", ["ぶいすぽ", "ゲーム"])
+    db.update_channel_tags("UC002", ["ゲーム"])
+    db.update_channel_tags("UC003", ["ぶいすぽ"])
 
     channels = config.get_channels(db_path, tag="ぶいすぽ")
 
