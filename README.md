@@ -79,7 +79,7 @@ pip install -r requirements.txt
 
 チャンネル情報と動画情報は、`myutils.youtube_api.youtube_db.YouTubeDB` が管理するSQLite DBから取得する。
 
-`YOUTUBE_DB_PATH` でDBファイルを指定する。PersonalHubおよびmyutilsと同じDBファイルを指定すること。
+`YOUTUBE_DB_PATH` でDBファイルを指定する。PersonalHubおよびmyutilsと同じDBファイルを指定すること。PersonalHubからCollectorを起動する場合、相対パスはCollectorの作業ディレクトリ基準で解決されるため、絶対パスの指定を推奨する。
 
 ```env
 YOUTUBE_DB_PATH=path/to/youtube.db
