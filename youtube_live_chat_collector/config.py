@@ -42,7 +42,14 @@ def validate() -> None:
 
 def get_channels(db_path: str | Path | None = None) -> list[Channel]:
     """YOUTUBE_DB_PATH の channels テーブルからチャンネル一覧を取得する。"""
-    db = YouTubeDB(db_path=str(db_path or YOUTUBE_DB_PATH))
+    target_path = Path(db_path or YOUTUBE_DB_PATH)
+    if not target_path.is_file():
+        raise FileNotFoundError(
+            f"YouTube DBが見つかりません: {target_path} "
+            "(YOUTUBE_DB_PATHを確認してください)"
+        )
+
+    db = YouTubeDB(db_path=str(target_path))
     return [
         Channel(
             channel_name=channel["channel_title"],
