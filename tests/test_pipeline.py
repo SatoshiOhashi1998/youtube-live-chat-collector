@@ -325,7 +325,7 @@ def test_get_target_channels_rejects_unknown_channel_id(monkeypatch):
     monkeypatch.setattr(
         pipeline,
         "get_channels",
-        lambda: [Channel("チャンネルA", "UC001")],
+        lambda **kwargs: [Channel("チャンネルA", "UC001")],
     )
 
     with pytest.raises(ValueError, match="YouTube DBに登録されていません"):
