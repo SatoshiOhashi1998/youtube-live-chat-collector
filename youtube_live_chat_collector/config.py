@@ -40,8 +40,15 @@ def validate() -> None:
         )
 
 
-def get_channels(db_path: str | Path | None = None) -> list[Channel]:
-    """YOUTUBE_DB_PATH の channels テーブルからチャンネル一覧を取得する。"""
+def get_channels(
+    db_path: str | Path | None = None,
+    *,
+    tag: str | None = None,
+) -> list[Channel]:
+    """YOUTUBE_DB_PATH の channels テーブルからチャンネル一覧を取得する。
+
+    tag が指定された場合は、そのタグが登録されたチャンネルだけを返す。
+    """
     target_path = Path(db_path or YOUTUBE_DB_PATH)
     if not target_path.is_file():
         raise FileNotFoundError(
@@ -50,12 +57,20 @@ def get_channels(db_path: str | Path | None = None) -> list[Channel]:
         )
 
     db = YouTubeDB(db_path=str(target_path))
+    channels = db.list_all_channels()
+    if tag is not None:
+        channels = [
+            channel
+            for channel in channels
+            if tag in channel.get("tags", [])
+        ]
+
     return [
         Channel(
             channel_name=channel["channel_title"],
             channel_id=channel["channel_id"],
         )
-        for channel in db.list_all_channels()
+        for channel in channels
     ]
 
 
