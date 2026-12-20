@@ -374,3 +374,107 @@ def test_process_current_channels_uses_vspo_tag(monkeypatch):
 
     assert result["total"] == 1
     assert result["completed"] == 1
+
+
+def test_process_historical_channels_refreshes_then_processes_chats(monkeypatch):
+    api = object()
+    db = object()
+    calls = []
+
+    monkeypatch.setattr(
+        pipeline,
+        "_get_target_channels",
+        lambda channel_id: [("UC001", "テストチャンネル")],
+    )
+    monkeypatch.setattr(pipeline, "CommentsDB", lambda: db)
+    monkeypatch.setattr(pipeline, "create_youtube_api", lambda: api)
+
+    def refresh(**kwargs):
+        calls.append(("refresh", kwargs))
+        return True
+
+    def process(**kwargs):
+        calls.append(("process", kwargs))
+        return {"total": 3, "completed": 2, "excluded": 1, "retry": 0}
+
+    monkeypatch.setattr(pipeline, "refresh_historical_channel", refresh)
+    monkeypatch.setattr(pipeline, "process_channel", process)
+
+    result = pipeline.process_historical_channels(
+        "2026-01-01",
+        "2026-12-01",
+        channel_id="UC001",
+    )
+
+    assert result == {
+        "total": 1,
+        "completed": 1,
+        "failed": 0,
+        "videos_total": 3,
+        "videos_completed": 2,
+        "videos_excluded": 1,
+        "videos_retry": 0,
+    }
+    assert calls[0][0] == "refresh"
+    assert calls[0][1]["api"] is api
+    assert calls[1][0] == "process"
+    assert calls[1][1]["api"] is api
+    assert calls[1][1]["db"] is db
+    assert calls[1][1]["sync_metadata"] is False
+
+
+def test_process_historical_channels_marks_video_retries_as_failure(monkeypatch):
+    monkeypatch.setattr(
+        pipeline,
+        "_get_target_channels",
+        lambda channel_id: [("UC001", "テストチャンネル")],
+    )
+    monkeypatch.setattr(pipeline, "CommentsDB", lambda: object())
+    monkeypatch.setattr(pipeline, "create_youtube_api", lambda: object())
+    monkeypatch.setattr(pipeline, "refresh_historical_channel", lambda **kwargs: True)
+    monkeypatch.setattr(
+        pipeline,
+        "process_channel",
+        lambda **kwargs: {
+            "total": 2, "completed": 1, "excluded": 0, "retry": 1
+        },
+    )
+
+    result = pipeline.process_historical_channels(
+        "2026-01-01",
+        "2026-12-01",
+        channel_id="UC001",
+    )
+
+    assert result["completed"] == 0
+    assert result["failed"] == 1
+    assert result["videos_retry"] == 1
+
+
+def test_process_historical_channels_skips_chat_processing_when_refresh_fails(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        pipeline,
+        "_get_target_channels",
+        lambda channel_id: [("UC001", "テストチャンネル")],
+    )
+    monkeypatch.setattr(pipeline, "CommentsDB", lambda: object())
+    monkeypatch.setattr(pipeline, "create_youtube_api", lambda: object())
+    monkeypatch.setattr(pipeline, "refresh_historical_channel", lambda **kwargs: False)
+    monkeypatch.setattr(
+        pipeline,
+        "process_channel",
+        lambda **kwargs: (_ for _ in ()).throw(
+            AssertionError("chat processing must not run after refresh failure")
+        ),
+    )
+
+    result = pipeline.process_historical_channels(
+        "2026-01-01",
+        "2026-12-01",
+        channel_id="UC001",
+    )
+
+    assert result["failed"] == 1
+    assert result["videos_total"] == 0
