@@ -57,12 +57,26 @@ def run_historical(
     print(f"終了日: {end_date}")
     print(f"対象チャンネル数: {target_count}")
 
-    # process_historical_channels は channel_id を受け取る
-    process_historical_channels(
+    stats = process_historical_channels(
         start_date=start_date,
         end_date=end_date,
         channel_id=channel_id,
     )
+
+    print("\n=== Historical 集計 ===")
+    print(f"対象チャンネル: {stats['total']}")
+    print(f"正常終了: {stats['completed']}")
+    print(f"失敗: {stats['failed']}")
+    print(f"対象動画: {stats['videos_total']}")
+    print(f"チャット処理完了・既完了: {stats['videos_completed']}")
+    print(f"対象外: {stats['videos_excluded']}")
+    print(f"再試行: {stats['videos_retry']}")
+
+    # 呼び出し元が失敗を終了コードで判定できるようにする。
+    if stats["failed"] > 0 or stats["videos_retry"] > 0:
+        raise SystemExit(1)
+
+    return stats
 
 
 # ============================================================

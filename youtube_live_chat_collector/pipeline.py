@@ -210,34 +210,80 @@ def process_historical_channels(
     end_date,
     channel_id: str | None = None,
 ) -> dict[str, int]:
-    """指定したチャンネルの過去動画情報を更新する。"""
+    """指定チャンネルの動画情報を更新し、過去のライブチャットを保存する。"""
     if channel_id is None or not channel_id.strip():
         raise ValueError("historical では --channel-id の指定が必要です。")
+
     channels = _get_target_channels(channel_id.strip())
-    stats = {"total": len(channels), "completed": 0, "failed": 0}
+    stats = {
+        "total": len(channels),
+        "completed": 0,
+        "failed": 0,
+        "videos_total": 0,
+        "videos_completed": 0,
+        "videos_excluded": 0,
+        "videos_retry": 0,
+    }
+    db = CommentsDB()
 
     for target_channel_id, channel_name in channels:
         print("\n" + "=" * 60)
-        print(f"REFRESH: {channel_name} ({target_channel_id})")
+        print(f"HISTORICAL: {channel_name} ({target_channel_id})")
         print("=" * 60)
+
         try:
-            success = refresh_historical_channel(
+            # 同じAPIインスタンスを使い、動画情報の更新後にDBから対象動画を読む。
+            api = create_youtube_api()
+            refreshed = refresh_historical_channel(
                 channel_id=target_channel_id,
                 start_date=start_date,
                 end_date=end_date,
+                api=api,
             )
-            if success:
-                stats["completed"] += 1
-                print(f"COMPLETED: {channel_name}")
-            else:
+            if not refreshed:
                 stats["failed"] += 1
-                print(f"FAILED: {channel_name}")
+                print(f"REFRESH FAILED: {channel_name}")
+                continue
+
+            chat_stats = process_channel(
+                channel_id=target_channel_id,
+                start_date=start_date,
+                end_date=end_date,
+                db=db,
+                sync_metadata=False,
+                api=api,
+            )
+
+            stats["videos_total"] += chat_stats["total"]
+            stats["videos_completed"] += chat_stats["completed"]
+            stats["videos_excluded"] += chat_stats["excluded"]
+            stats["videos_retry"] += chat_stats["retry"]
+
+            if chat_stats["retry"] > 0:
+                stats["failed"] += 1
+                print(
+                    f"HISTORICAL PARTIAL: {channel_name} "
+                    f"videos={chat_stats['total']} "
+                    f"completed={chat_stats['completed']} "
+                    f"excluded={chat_stats['excluded']} "
+                    f"retry={chat_stats['retry']}"
+                )
+                continue
+
+            stats["completed"] += 1
+            print(
+                f"HISTORICAL DONE: {channel_name} "
+                f"videos={chat_stats['total']} "
+                f"completed={chat_stats['completed']} "
+                f"excluded={chat_stats['excluded']} "
+                f"retry={chat_stats['retry']}"
+            )
+
         except Exception as exc:
             stats["failed"] += 1
             print(f"ERROR: {channel_name}: {exc}")
 
     return stats
-
 
 def process_current_channels(
     channel_id: str | None = None,
